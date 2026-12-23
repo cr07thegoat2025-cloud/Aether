@@ -49,25 +49,23 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/acceptBtn"
         android:layout_width="wrap_content"
-        android:layout_height="34dp"
+        android:layout_height="wrap_content"
         android:layout_marginEnd="8dp"
+        android:minWidth="0dp"
         android:text="@string/accept"
         android:textSize="13sp"
         app:backgroundTint="@color/wa_primary"
-        app:cornerRadius="17dp"
-        app:insetBottom="0dp"
-        app:insetTop="0dp" />
+        app:cornerRadius="17dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/declineBtn"
         android:layout_width="wrap_content"
-        android:layout_height="34dp"
+        android:layout_height="wrap_content"
+        android:minWidth="0dp"
         android:text="@string/decline"
         android:textSize="13sp"
         app:backgroundTint="#EDEFF1"
         app:cornerRadius="17dp"
-        app:insetBottom="0dp"
-        app:insetTop="0dp"
         app:strokeWidth="0dp" />
 
 </LinearLayout>
