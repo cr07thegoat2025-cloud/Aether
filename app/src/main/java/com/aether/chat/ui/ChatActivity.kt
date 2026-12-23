@@ -25,6 +25,7 @@ import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.aether.chat.R
+import com.aether.chat.data.Auth
 import com.aether.chat.data.Message
 import com.aether.chat.data.MsgType
 import com.aether.chat.data.Store
@@ -82,6 +83,11 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Auth.currentUsername(this) == null) {
+            startActivity(Intent(this, AuthActivity::class.java))
+            finish()
+            return
+        }
         Store.init(this)
 
         val chatId = intent.getStringExtra(EXTRA_CHAT_ID)
@@ -91,7 +97,6 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
             return
         }
         chat = loaded
-        Store.openChatId = chat.contact.id
         Store.markRead(chat.contact.id)
 
         setContentView(R.layout.activity_chat)
@@ -108,6 +113,7 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
 
     override fun onResume() {
         super.onResume()
+        if (!::chat.isInitialized) return
         Store.markRead(chat.contact.id)
         adapter.notifyDataSetChanged()
     }
@@ -124,7 +130,6 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
         recTick = null
         stopPlayback()
         handler.removeCallbacksAndMessages(null)
-        if (Store.openChatId == chat.contact.id) Store.openChatId = null
     }
 
     // ------------------------------------------------------------------ setup
@@ -143,12 +148,11 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
 
         findViewById<TextView>(R.id.toolbarTitle).text = contact.name
 
-        val online = contact.id == "areeba" || contact.id == "zoya"
         val status = findViewById<TextView>(R.id.toolbarStatus)
-        status.text = if (online) {
-            getString(R.string.online)
+        status.text = if (contact.id == Store.SYSTEM_ID) {
+            getString(R.string.official_account)
         } else {
-            getString(R.string.last_seen, TimeUtil.clock(System.currentTimeMillis() - 3_600_000L))
+            "@${contact.id}"
         }
     }
 

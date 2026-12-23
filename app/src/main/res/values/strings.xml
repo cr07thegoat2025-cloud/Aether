@@ -4,7 +4,32 @@
 
     <!-- Tabs -->
     <string name="tab_chats">Chats</string>
+    <string name="tab_friends">Friends</string>
     <string name="tab_calls">Calls</string>
+
+    <!-- Auth -->
+    <string name="auth_tagline">private messaging between friends</string>
+    <string name="auth_title_login">Welcome back</string>
+    <string name="auth_title_signup">Create your account</string>
+    <string name="hint_display_name">Display name</string>
+    <string name="hint_username">Username</string>
+    <string name="hint_password">Password</string>
+    <string name="hint_confirm_password">Confirm password</string>
+    <string name="btn_login">Log in</string>
+    <string name="btn_signup">Sign up</string>
+    <string name="toggle_to_signup">Create an account</string>
+    <string name="toggle_to_login">I already have an account</string>
+    <string name="auth_footer">Accounts are stored privately on this device</string>
+    <string name="action_logout">Log out</string>
+    <string name="logout_confirm">Log out of this account? You can log back in any time.</string>
+    <string name="official_account">Official Aether account</string>
+
+    <!-- Friends -->
+    <string name="add_friend">Add friend</string>
+    <string name="send_request">Send request</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+    <string name="no_friends">No friends yet — tap + and add someone by their username</string>
 
     <!-- Chat list -->
     <string name="search_hint">Search chats…</string>

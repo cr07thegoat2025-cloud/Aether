@@ -6,14 +6,21 @@
 
 | Feature | Details |
 | --- | --- |
-| 💬 **Text messages** | WhatsApp-style chat bubbles, delivery ticks (✓ → ✓✓), timestamps, live auto-replies from your contacts, copy/delete message actions |
+| 🔐 **Accounts** | Username/password sign-up and login (PBKDF2-hashed, stored on-device), persistent sessions, log out / switch accounts |
+| 👥 **Friends** | Add friends by @username, accept/decline requests, friends list with one-tap chat and call |
+| 💬 **Text messages** | WhatsApp-style chat bubbles, delivery ticks (✓ → ✓✓), timestamps, copy/delete message actions — conversations are scoped per account, so two accounts on one device text each other for real |
 | 🎤 **Voice messages** | Record with the mic button, animated waveform playback, real duration, cancel or send |
 | 📞 **Calls** | Full call screen with ringing states, call timer, mute / speaker / video toggles, plus a recent-calls log with incoming / outgoing / missed history |
 | 📎 **Documents** | Attach any file from your device via the system file picker, stored safely and opened with any app through FileProvider |
 | 🔍 **Search** | Instantly filter chats by name or number |
 | 🎨 **Design** | Signature Aether green, chat wallpaper background, unread badges, circular avatars, dark call screen |
 
-All conversations are persisted locally (JSON store), so your messages survive restarts. The app ships with realistic seeded chats so every feature is instantly demonstrable.
+Every new account gets a welcome conversation from the official **Aether**
+account with quick tips. Accounts, friendships and conversations are
+persisted locally (JSON store), so everything survives restarts. Because the
+data lives on-device, sign up a second account (log out → sign up) to text
+and call a friend from both sides — a server backend can be layered on later
+without restructuring the data layer.
 
 ## Install
 

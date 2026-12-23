@@ -11,6 +11,7 @@ import android.widget.ImageButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.aether.chat.R
+import com.aether.chat.data.Auth
 import com.aether.chat.data.CallEntry
 import com.aether.chat.data.Contact
 import com.aether.chat.data.Store
@@ -50,6 +51,11 @@ class CallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Auth.currentUsername(this) == null) {
+            startActivity(android.content.Intent(this, AuthActivity::class.java))
+            finish()
+            return
+        }
         Store.init(this)
 
         val contactId = intent.getStringExtra(EXTRA_CONTACT_ID)
@@ -123,6 +129,10 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun endCall() {
+        if (!::contact.isInitialized) {
+            finish()
+            return
+        }
         if (ended) return
         ended = true
         for (r in pending) handler.removeCallbacks(r)
