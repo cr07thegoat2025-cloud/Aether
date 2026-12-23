@@ -23,7 +23,6 @@
         app:tabIndicatorHeight="3dp"
         app:tabIconTint="@color/wa_text_secondary"
         app:tabIconTintMode="src_in"
-        app:tabSelectedIconTint="@color/wa_primary"
         app:tabSelectedTextColor="@color/wa_primary"
         app:tabTextColor="@color/wa_text_secondary" />
 
