@@ -97,7 +97,6 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
             return
         }
         chat = loaded
-        Store.openChatId = chat.contact.id
         Store.markRead(chat.contact.id)
 
         setContentView(R.layout.activity_chat)
@@ -131,9 +130,6 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
         recTick = null
         stopPlayback()
         handler.removeCallbacksAndMessages(null)
-        if (::chat.isInitialized && Store.openChatId == chat.contact.id) {
-            Store.openChatId = null
-        }
     }
 
     // ------------------------------------------------------------------ setup
