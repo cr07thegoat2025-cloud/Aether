@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aether</string>
+
+    <!-- Tabs -->
+    <string name="tab_chats">Chats</string>
+    <string name="tab_calls">Calls</string>
+
+    <!-- Chat list -->
+    <string name="search_hint">Search chats…</string>
+    <string name="new_chat">New chat</string>
+    <string name="no_chats">No chats found</string>
+    <string name="no_calls">No calls yet</string>
+
+    <!-- Conversation -->
+    <string name="message_hint">Message</string>
+    <string name="attach">Attach</string>
+    <string name="record_voice">Record voice message</string>
+    <string name="send">Send</string>
+    <string name="cancel">Cancel</string>
+    <string name="attach_document">Document</string>
+    <string name="attach_document_sub">Send a file from your device</string>
+    <string name="voice_message">Voice message</string>
+    <string name="document">Document</string>
+    <string name="last_seen">last seen today at %1$s</string>
+    <string name="online">online</string>
+    <string name="mic_permission_needed">Microphone permission is required to record voice messages</string>
+    <string name="empty_message">Type a message first</string>
+    <string name="recording_too_short">Recording was too short</string>
+    <string name="copied">Message copied</string>
+    <string name="deleted">Message deleted</string>
+    <string name="no_app_to_open">No app found to open this file</string>
+
+    <!-- Message actions -->
+    <string name="msg_actions_title">Message</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_delete">Delete for me</string>
+
+    <!-- Calls -->
+    <string name="call_outgoing">Outgoing</string>
+    <string name="call_incoming">Incoming</string>
+    <string name="call_missed">Missed</string>
+    <string name="calling">Calling…</string>
+    <string name="ringing">Ringing…</string>
+    <string name="encrypted">End-to-end encrypted</string>
+    <string name="mute">Mute</string>
+    <string name="speaker">Speaker</string>
+    <string name="video">Video</string>
+    <string name="end_call">End call</string>
+    <string name="call_failed">Could not start the call</string>
+
+    <!-- Misc -->
+    <string name="coming_soon">Coming soon</string>
+    <string name="read_aloud_unavailable">This voice message could not be played</string>
+</resources>

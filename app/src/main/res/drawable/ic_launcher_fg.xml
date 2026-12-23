@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Left leg of the "A" -->
+    <group
+        android:pivotX="45"
+        android:pivotY="53"
+        android:rotation="18">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39,25 h12 v56 h-12 z" />
+    </group>
+
+    <!-- Right leg of the "A" -->
+    <group
+        android:pivotX="63"
+        android:pivotY="53"
+        android:rotation="-18">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M57,25 h12 v56 h-12 z" />
+    </group>
+
+    <!-- Crossbar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39,59 h30 v11 h-30 z" />
+</vector>

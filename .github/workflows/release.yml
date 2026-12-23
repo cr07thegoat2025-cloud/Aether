@@ -1,0 +1,100 @@
+name: Build & Release APK
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Android SDK 34
+        run: |
+          SDKMANAGER=""
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="sdkmanager"
+          elif [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "::notice::sdkmanager=${SDKMANAGER:-NOT FOUND}"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            yes | "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || \
+              echo "::warning::sdkmanager could not install platforms;android-34 (will try preinstalled)"
+          fi
+          ls "${ANDROID_HOME:-/nonexistent}/platforms" 2>/dev/null | while IFS= read -r p; do
+            echo "::notice::installed platform: $p"
+          done
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          LOG=build.log
+          if ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$LOG"; then
+            echo "::notice::Gradle build succeeded"
+          else
+            status=$?
+            grep -E "^e: |error: |FAILURE:|What went wrong|Execution failed|Could not|Failed to|Caused by" "$LOG" 2>/dev/null \
+              | head -25 | cut -c1-500 | while IFS= read -r line; do
+                  printf '::error::%s\n' "$line"
+                done || true
+            echo "::error::Build failed with exit code $status — see error annotations above"
+            exit $status
+          fi
+
+      - name: Sign APK
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore release.keystore -alias aether \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass aether123 -keypass aether123 \
+            -dname "CN=Aether, O=Aether" > /dev/null 2>&1
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)"
+          SAFE_REF="$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')"
+          OUT="aether-${SAFE_REF}.apk"
+          "$APKSIGNER" sign --ks release.keystore \
+            --ks-pass pass:aether123 --key-pass pass:aether123 \
+            --out "$OUT" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$APKSIGNER" verify "$OUT"
+          echo "APK_NAME=$OUT" >> "$GITHUB_ENV"
+          echo "::notice::Signed $OUT"
+
+      - name: Upload APK artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-apk
+          path: aether-*.apk
+          if-no-files-found: ignore
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NOTES="Aether $GITHUB_REF_NAME — a WhatsApp-inspired messenger with text messages, voice notes, calls and document sharing."
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK_NAME" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK_NAME" \
+              --title "Aether $GITHUB_REF_NAME" \
+              --notes "$NOTES"
+          fi

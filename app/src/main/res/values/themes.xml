@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aether" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/wa_primary</item>
+        <item name="colorPrimaryVariant">@color/wa_primary_dark</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/wa_accent</item>
+        <item name="colorSecondaryVariant">@color/wa_primary</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="android:statusBarColor">@color/wa_primary_dark</item>
+        <item name="android:windowBackground">@color/wa_chat_bg</item>
+        <item name="android:textColorPrimary">@color/wa_text_primary</item>
+        <item name="android:textColorSecondary">@color/wa_text_secondary</item>
+    </style>
+</resources>
