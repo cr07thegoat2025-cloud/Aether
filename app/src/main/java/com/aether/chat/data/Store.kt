@@ -7,55 +7,109 @@ import java.io.File
 import java.util.UUID
 
 /**
- * In-memory + JSON-persisted message store with seeded demo conversations.
- * All access happens on the main thread (the app is small and fully local).
+ * Per-account message store. Messages/calls live in `store_<username>.json`,
+ * contacts are the logged-in user's friends plus the official "Aether"
+ * system account (which seeds a welcome conversation for every new user).
+ * All access happens on the main thread.
  */
 object Store {
 
-    private const val FILE_NAME = "aether_store.json"
+    const val SYSTEM_ID = "aether"
+
+    private const val FILE_PREFIX = "store_"
+
+    private var dir: File? = null
+    private var currentUser: String? = null
 
     private val contacts = mutableListOf<Contact>()
     private val chats = LinkedHashMap<String, Chat>()
     private val calls = mutableListOf<CallEntry>()
     private val replyCounters = HashMap<String, Int>()
 
-    private var dir: File? = null
+    private val palette = intArrayOf(
+        0xFFE91E63.toInt(),
+        0xFF1E88E5.toInt(),
+        0xFF43A047.toInt(),
+        0xFFFB8C00.toInt(),
+        0xFF00ACC1.toInt(),
+        0xFF8E24AA.toInt()
+    )
 
-    @Volatile
-    var openChatId: String? = null
+    private val systemContact = Contact(
+        id = SYSTEM_ID,
+        name = "Aether",
+        phone = "",
+        color = 0xFF008069.toInt(),
+        replies = listOf(
+            "Add friends from the Friends tab to start chatting 💚",
+            "Voice notes: tap the mic, then hit send 🎤",
+            "Attach files with the paperclip 📎",
+            "Tap the phone icon inside a chat to start a call 📞",
+            "Log out from the ⋮ menu to sign up a second account on this device."
+        )
+    )
+
+    // ------------------------------------------------------------------ setup
 
     fun init(context: Context) {
-        if (dir != null) return
         val d = context.applicationContext.filesDir
-        dir = d
-        File(d, "voice").mkdirs()
-        File(d, "docs").mkdirs()
-
-        seedContacts()
-        seedMedia(d)
-
-        val file = File(d, FILE_NAME)
-        if (file.exists()) {
-            try {
-                load(file)
-            } catch (e: Exception) {
-                e.printStackTrace()
-                chats.clear()
-                calls.clear()
-                seedChats()
-                seedCalls()
-                save()
-            }
-        } else {
-            seedChats()
-            seedCalls()
-            save()
+        if (dir == null) {
+            dir = d
+            File(d, "voice").mkdirs()
+            File(d, "docs").mkdirs()
         }
+        val user = Auth.currentUsername(context) ?: return
+        if (user == currentUser && chats.isNotEmpty()) return
+        currentUser = user
+        loadOrCreate(context, user)
     }
 
-    // ---------------------------------------------------------------- queries
+    /** Clears all in-memory state — call on logout. */
+    fun reset() {
+        currentUser = null
+        contacts.clear()
+        chats.clear()
+        calls.clear()
+        replyCounters.clear()
+    }
 
-    fun contacts(): List<Contact> = contacts
+    /** Re-syncs contacts/chats with the current friendship list. */
+    fun rebuildSocial(context: Context) {
+        val user = currentUser ?: return
+        val friends = Auth.friendsOf(context, user)
+
+        val keep = friends.map { it.username }.toMutableSet()
+        keep.add(SYSTEM_ID)
+
+        contacts.retainAll { it.id in keep }
+        chats.keys.retainAll(keep)
+
+        for (friend in friends) {
+            if (contacts.none { it.id == friend.username }) {
+                val contact = contactFor(friend)
+                contacts.add(contact)
+                chats[friend.username] = Chat(contact)
+            }
+        }
+        save()
+    }
+
+    private fun contactFor(account: Account): Contact {
+        var hash = 0
+        for (ch in account.username) hash = 31 * hash + ch.code
+        val color = palette[Math.abs(hash % palette.size)]
+        return Contact(
+            id = account.username,
+            name = account.displayName,
+            phone = "",
+            color = color,
+            replies = emptyList()
+        )
+    }
+
+    // --------------------------------------------------------------- queries
+
+    fun contacts(): List<Contact> = contacts.toList()
 
     fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
 
@@ -67,7 +121,7 @@ object Store {
 
     fun calls(): List<CallEntry> = calls.sortedByDescending { it.ts }
 
-    // -------------------------------------------------------------- mutations
+    // ------------------------------------------------------------- mutations
 
     fun addMessage(chatId: String, message: Message) {
         val chat = chats[chatId] ?: return
@@ -101,21 +155,22 @@ object Store {
         save()
     }
 
-    /** Canned auto-reply for a contact, cycling through its reply list. */
+    /** Canned auto-reply for the official Aether account (friends reply for real). */
     fun nextReply(contactId: String): String? {
-        val c = contacts.firstOrNull { it.id == contactId } ?: return null
-        if (c.replies.isEmpty()) return null
+        val contact = contacts.firstOrNull { it.id == contactId } ?: return null
+        if (contact.replies.isEmpty()) return null
         val i = (replyCounters[contactId] ?: 0)
         replyCounters[contactId] = i + 1
-        return c.replies[i % c.replies.size]
+        return contact.replies[i % contact.replies.size]
     }
 
     fun newId(): String = UUID.randomUUID().toString()
 
-    // ------------------------------------------------------------ persistence
+    // ----------------------------------------------------------- persistence
 
     fun save() {
         val d = dir ?: return
+        val user = currentUser ?: return
         try {
             val root = JSONObject()
             val messages = JSONObject()
@@ -155,17 +210,42 @@ object Store {
             }
             root.put("calls", callArr)
 
-            File(d, FILE_NAME).writeText(root.toString())
+            File(d, FILE_PREFIX + user + ".json").writeText(root.toString())
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
+    private fun loadOrCreate(context: Context, user: String) {
+        contacts.clear()
+        chats.clear()
+        calls.clear()
+        replyCounters.clear()
+
+        contacts.add(systemContact)
+        chats[SYSTEM_ID] = Chat(systemContact)
+
+        for (friend in Auth.friendsOf(context, user)) {
+            val contact = contactFor(friend)
+            contacts.add(contact)
+            chats[friend.username] = Chat(contact)
+        }
+
+        val file = File(dir, FILE_PREFIX + user + ".json")
+        if (file.exists()) {
+            try {
+                load(file)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        } else {
+            seedWelcome()
+        }
+        save()
+    }
+
     private fun load(file: File) {
         val root = JSONObject(file.readText())
-
-        chats.clear()
-        for (c in contacts) chats[c.id] = Chat(c)
 
         val messages = root.optJSONObject("messages")
         if (messages != null) {
@@ -200,7 +280,6 @@ object Store {
             for ((id, chat) in chats) chat.unread = unread.optInt(id, 0)
         }
 
-        calls.clear()
         val callArr = root.optJSONArray("calls")
         if (callArr != null) {
             for (i in 0 until callArr.length()) {
@@ -217,202 +296,27 @@ object Store {
         }
     }
 
-    // ------------------------------------------------------------------- seed
-
-    private fun seedContacts() {
-        contacts.clear()
-        contacts.addAll(
-            listOf(
-                Contact(
-                    "areeba", "Areeba Khan", "+92 300 1234567", 0xFFE91E63.toInt(),
-                    listOf(
-                        "Haha theek hai 😄",
-                        "Location bhej do, main nikal rahi hoon",
-                        "On my way!",
-                        "Yaar kal free hoon, plan karte hain"
-                    )
-                ),
-                Contact(
-                    "hamza", "Hamza Ali", "+92 321 4455667", 0xFF1E88E5.toInt(),
-                    listOf(
-                        "Kickoff 6 baje hai, aa jana",
-                        "Bro I scored a goal today 😤",
-                        "Chal kal ground pe milte hain",
-                        "Kitni goals hain aaj? 😅"
-                    )
-                ),
-                Contact(
-                    "amma", "Amma", "+92 333 7788990", 0xFF43A047.toInt(),
-                    listOf(
-                        "Khana kha liya beta?",
-                        "Dhup mein bahar mat jaana",
-                        "Raat ko call karna ❤️",
-                        "Medicine time ho gaya hai"
-                    )
-                ),
-                Contact(
-                    "usman", "Usman Bhai", "+92 345 2233445", 0xFFFB8C00.toInt(),
-                    listOf(
-                        "Meeting 3 baje hai, confirm karna",
-                        "Report bhej do please",
-                        "Client call kal subah hai",
-                        "OK, noted 👍"
-                    )
-                ),
-                Contact(
-                    "zoya", "Zoya", "+92 341 9988776", 0xFF00ACC1.toInt(),
-                    listOf(
-                        "Arey photos bhejo!",
-                        "Cousin wedding next month 🎉",
-                        "Netflix dekhna hai aaj?",
-                        "LOL 🤣🤣"
-                    )
-                ),
-                Contact(
-                    "unknown", "+92 345 6789012", "+92 345 6789012", 0xFF607D8B.toInt(),
-                    listOf(
-                        "Ji bilkul, bataiye",
-                        "Theek hai, shukriya",
-                        "Main call kar leta hoon aapko"
-                    )
-                )
-            )
-        )
-    }
-
-    private fun seedChats() {
-        chats.clear()
-        for (c in contacts) chats[c.id] = Chat(c)
-
+    private fun seedWelcome() {
+        val chat = chats[SYSTEM_ID] ?: return
         val now = System.currentTimeMillis()
-        val min = 60_000L
-        val hour = 60 * min
-        val day = 24 * hour
 
-        fun add(
-            chatId: String, type: MsgType, body: String, outgoing: Boolean,
-            ago: Long, mediaPath: String = "", durationMs: Long = 0, sizeBytes: Long = 0
-        ) {
-            chats[chatId]?.messages?.add(
+        fun add(body: String, agoMs: Long) {
+            chat.messages.add(
                 Message(
                     id = UUID.randomUUID().toString(),
-                    chatId = chatId,
-                    type = type,
+                    chatId = SYSTEM_ID,
+                    type = MsgType.TEXT,
                     body = body,
-                    mediaPath = mediaPath,
-                    durationMs = durationMs,
-                    sizeBytes = sizeBytes,
-                    ts = now - ago,
-                    outgoing = outgoing
+                    ts = now - agoMs,
+                    outgoing = false
                 )
             )
         }
 
-        // Areeba — with a sent voice note
-        val voiceSeed = File(dir, "voice/seed_voice.wav")
-        add("areeba", MsgType.TEXT, "Hey! Kal coffee ka plan hai?", true, 200 * min)
-        add("areeba", MsgType.TEXT, "Haan of course ☕ 4 baje Galleria?", false, 195 * min)
-        add("areeba", MsgType.TEXT, "Done, see you there", true, 190 * min)
-        add(
-            "areeba", MsgType.VOICE, "", true, 185 * min,
-            mediaPath = voiceSeed.absolutePath, durationMs = 3000
-        )
-        add("areeba", MsgType.TEXT, "Suni hai, bilkul clear tha 👌", false, 180 * min)
-
-        // Hamza
-        add("hamza", MsgType.TEXT, "Bhai football kal hai, ready?", false, 300 * min)
-        add("hamza", MsgType.TEXT, "Haan main aa raha hoon", true, 295 * min)
-        add("hamza", MsgType.TEXT, "6 baje ground pe milte hain", false, 290 * min)
-
-        // Amma — 2 unread
-        add("amma", MsgType.TEXT, "Amma, office se aa raha hoon abhi", true, 60 * min)
-        add(
-            "amma", MsgType.TEXT,
-            "Theek hai beta, khana thanda ho jayega jaldi aa jao", false, 10 * min
-        )
-        add("amma", MsgType.TEXT, "Aur haan, kal dawai lana mat bhoolna", false, 3 * min)
-        chats["amma"]?.unread = 2
-
-        // Usman — 1 unread + an incoming document
-        val docSeed = File(dir, "docs/Project_Notes.txt")
-        add("usman", MsgType.TEXT, "Sir, report kal tak bhej dunga", true, 180 * min)
-        add(
-            "usman", MsgType.DOC, "Project_Notes.txt", false, 45 * min,
-            mediaPath = docSeed.absolutePath, sizeBytes = docSeed.length()
-        )
-        add("usman", MsgType.TEXT, "Ye le, notes share kar diye. Kal tak final karna hai", false, 40 * min)
-        chats["usman"]?.unread = 1
-
-        // Zoya — yesterday
-        add("zoya", MsgType.TEXT, "Arey wedding ke photos dekhe?", false, 30 * hour)
-        add("zoya", MsgType.TEXT, "Abhi dekhe, kamaal ke hain! 📸", true, 29 * hour)
-
-        // Unknown number
-        add("unknown", MsgType.TEXT, "Assalam-o-alaikum, yeh number Sheikh sahab ka hai?", false, 28 * hour)
-        add("unknown", MsgType.TEXT, "Ghalat number hai ji", true, 27 * hour)
-
-        save()
-    }
-
-    private fun seedCalls() {
-        val now = System.currentTimeMillis()
-        val min = 60_000L
-        val hour = 60 * min
-        calls.clear()
-        calls.add(CallEntry("amma", outgoing = false, ts = now - 45 * min, durationSec = 0))
-        calls.add(CallEntry("hamza", outgoing = true, ts = now - 6 * hour, durationSec = 342))
-        calls.add(CallEntry("usman", outgoing = true, ts = now - 26 * hour, durationSec = 118))
-        calls.add(CallEntry("zoya", outgoing = false, ts = now - 30 * hour, durationSec = 95))
-        calls.add(CallEntry("unknown", outgoing = false, ts = now - 2 * 24 * hour, durationSec = 0))
-    }
-
-    /** Writes tiny real files so seeded voice/doc messages can actually play/open. */
-    private fun seedMedia(d: File) {
-        try {
-            val voice = File(d, "voice/seed_voice.wav")
-            if (!voice.exists()) voice.writeBytes(silentWav(seconds = 3))
-
-            val doc = File(d, "docs/Project_Notes.txt")
-            if (!doc.exists()) {
-                doc.writeText(
-                    """
-                    Aether — Project Notes
-                    ======================
-
-                    1. Ship the messaging core (text, voice, documents).
-                    2. Polish the call experience.
-                    3. Collect feedback from the team.
-
-                    — Usman
-                    """.trimIndent()
-                )
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    /** Minimal 8 kHz mono 16-bit PCM WAV containing silence. */
-    private fun silentWav(seconds: Int): ByteArray {
-        val sampleRate = 8000
-        val samples = sampleRate * seconds
-        val dataSize = samples * 2
-        val bytes = ByteArray(44 + dataSize)
-        fun str(off: Int, s: String) { for (i in s.indices) bytes[off + i] = s[i].code.toByte() }
-        fun int(off: Int, v: Int) {
-            bytes[off] = (v and 0xFF).toByte()
-            bytes[off + 1] = ((v shr 8) and 0xFF).toByte()
-            bytes[off + 2] = ((v shr 16) and 0xFF).toByte()
-            bytes[off + 3] = ((v shr 24) and 0xFF).toByte()
-        }
-        str(0, "RIFF"); int(4, 36 + dataSize); str(8, "WAVE")
-        str(12, "fmt "); int(16, 16)
-        bytes[20] = 1; bytes[21] = 0          // PCM
-        bytes[22] = 1; bytes[23] = 0          // mono
-        int(24, sampleRate); int(28, sampleRate * 2)
-        bytes[32] = 2; bytes[33] = 0          // block align
-        bytes[34] = 16; bytes[35] = 0         // bits per sample
-        str(36, "data"); int(40, dataSize)
-        return bytes
+        add("Welcome to Aether! 🌌", 240_000)
+        add("Add friends from the Friends tab — search for their @username.", 180_000)
+        add("Then text them, send voice notes 🎤, documents 📎 or just call 📞.", 120_000)
+        add("Tip: log out from the ⋮ menu to sign up a second account on this device.", 60_000)
+        chat.unread = chat.messages.size
     }
 }

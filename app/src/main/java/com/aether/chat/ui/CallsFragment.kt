@@ -52,7 +52,15 @@ class CallsFragment : Fragment(R.layout.fragment_calls) {
     }
 
     private fun showNewCallDialog() {
-        val contacts = Store.contacts()
+        val contacts = Store.contacts().filter { it.id != Store.SYSTEM_ID }
+        if (contacts.isEmpty()) {
+            android.widget.Toast.makeText(
+                requireContext(),
+                R.string.no_friends,
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         val names = contacts.map { it.name }.toTypedArray()
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.new_chat)
