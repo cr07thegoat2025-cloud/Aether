@@ -50,6 +50,11 @@ class AuthActivity : AppCompatActivity() {
             applyMode()
         }
 
+        // Version on the sign-in screen: makes "which build am I testing?"
+        // answerable without guesswork.
+        findViewById<TextView>(R.id.footerVersion)?.text =
+            getString(R.string.auth_footer) + " · v" + versionName()
+
         applyMode()
     }
 
@@ -108,5 +113,12 @@ class AuthActivity : AppCompatActivity() {
     private fun goMain() {
         startActivity(Intent(this, MainActivity::class.java))
         finish()
+    }
+
+    private fun versionName(): String = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (e: Exception) {
+        "?"
     }
 }

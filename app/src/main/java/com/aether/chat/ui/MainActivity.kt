@@ -2,6 +2,7 @@ package com.aether.chat.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
@@ -18,6 +19,8 @@ import androidx.viewpager2.widget.ViewPager2
 class MainActivity : AppCompatActivity() {
 
     private lateinit var pagerAdapter: MainPagerAdapter
+    private var tabsRef: TabLayout? = null
+    private var announcedRequests = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +42,10 @@ class MainActivity : AppCompatActivity() {
                     pagerAdapter.chatsFragment.toggleSearch()
                     true
                 }
+                R.id.action_about -> {
+                    showAbout()
+                    true
+                }
                 R.id.action_logout -> {
                     confirmLogout()
                     true
@@ -52,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         pager.adapter = pagerAdapter
 
         val tabs = findViewById<TabLayout>(R.id.tabs)
+        tabsRef = tabs
         TabLayoutMediator(tabs, pager) { tab, position ->
             when (position) {
                 0 -> {
@@ -78,8 +86,56 @@ class MainActivity : AppCompatActivity() {
                     1 -> pagerAdapter.friendsFragment.refresh()
                     else -> pagerAdapter.callsFragment.refresh()
                 }
+                updateFriendBadge()
             }
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateFriendBadge()
+        // Tell the recipient that requests are waiting, otherwise they only
+        // find them if they happen to open the Friends tab.
+        val me = Auth.currentUsername(this) ?: return
+        val waiting = Auth.pendingFor(this, me).size
+        if (waiting > 0 && waiting != announcedRequests) {
+            announcedRequests = waiting
+            Toast.makeText(
+                this,
+                resources.getQuantityString(R.plurals.friend_requests_waiting, waiting, waiting),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    /** Shows "(n)" on the Friends tab while requests are waiting. */
+    private fun updateFriendBadge() {
+        val tabs = tabsRef ?: return
+        val me = Auth.currentUsername(this) ?: return
+        val waiting = Auth.pendingFor(this, me).size
+        val tab = tabs.getTabAt(1) ?: return
+        tab.text = if (waiting > 0) {
+            getString(R.string.tab_friends_count, waiting)
+        } else {
+            getString(R.string.tab_friends)
+        }
+    }
+
+    /** Version + account/friend state, so any problem is reportable in one screenshot. */
+    private fun showAbout() {
+        val me = Auth.currentUsername(this) ?: return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.about)
+            .setMessage("Aether v${versionName()}\n\n" + Auth.pendingSummary(this, me))
+            .setPositiveButton(R.string.ok, null)
+            .show()
+    }
+
+    private fun versionName(): String = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (e: Exception) {
+        "?"
     }
 
     private fun confirmLogout() {

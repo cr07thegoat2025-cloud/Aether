@@ -5,6 +5,7 @@
     <!-- Tabs -->
     <string name="tab_chats">Chats</string>
     <string name="tab_friends">Friends</string>
+    <string name="tab_friends_count">Friends (%1$d)</string>
     <string name="tab_calls">Calls</string>
 
     <!-- Auth -->
@@ -32,6 +33,22 @@
     <string name="accept">Accept</string>
     <string name="decline">Decline</string>
     <string name="no_friends">No friends yet — tap + and add someone by their username</string>
+    <string name="no_friends_here">No friends yet — tap + to add one of the accounts on this device: %1$s</string>
+    <string name="no_friends_single_account">No friends yet — you are the only account on this device</string>
+    <string name="no_friends_single_account_long">Only your account exists on this device, so there is nobody to add yet. Friendships here are between accounts on the same device: log out from the menu, sign up a second account, then add each other.</string>
+    <string name="type_username_instead">Type a username instead…</string>
+    <string name="invite_title">Account not found</string>
+    <string name="invite_body">Nobody called @%1$s has signed up on this device yet. Save the request anyway? They will see it as soon as they create that account.</string>
+    <string name="save_invite">Save request</string>
+    <string name="invite_saved">Request saved for @%1$s</string>
+    <string name="invite_waiting_signup">waiting for @%1$s to sign up</string>
+    <string name="ok">OK</string>
+    <string name="about">About Aether</string>
+
+    <plurals name="friend_requests_waiting">
+        <item quantity="one">You have %1$d friend request waiting — open the Friends tab</item>
+        <item quantity="other">You have %1$d friend requests waiting — open the Friends tab</item>
+    </plurals>
 
     <!-- Chat list -->
     <string name="search_hint">Search chats…</string>
