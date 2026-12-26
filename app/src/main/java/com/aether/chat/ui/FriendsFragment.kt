@@ -11,13 +11,16 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.aether.chat.R
-import com.aether.chat.data.Auth
+import com.aether.chat.data.Account
+import com.aether.chat.data.Cloud
+import com.aether.chat.data.Social
 import com.aether.chat.data.Store
 
 class FriendsFragment : Fragment(R.layout.fragment_friends) {
 
     private lateinit var adapter: FriendsAdapter
     private lateinit var emptyView: TextView
+    private var loading = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -26,21 +29,17 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
         adapter = FriendsAdapter(
             onAccept = { account ->
                 val ctx = requireContext()
-                val me = Auth.currentUsername(ctx) ?: return@FriendsAdapter
-                val error = Auth.acceptRequest(ctx, account.username, me)
-                if (error == null) {
-                    Store.rebuildSocial(ctx)
-                    toast("You and ${account.displayName} are now friends")
-                    refresh()
-                } else {
-                    toast(error)
+                Social.acceptAsync(ctx, account.username) { error ->
+                    if (error == null) {
+                        toast("You and ${account.displayName} are now friends")
+                        reload()
+                    } else {
+                        toast(error)
+                    }
                 }
             },
             onDecline = { account ->
-                val ctx = requireContext()
-                val me = Auth.currentUsername(ctx) ?: return@FriendsAdapter
-                Auth.declineRequest(ctx, account.username, me)
-                refresh()
+                Social.declineAsync(requireContext(), account.username) { reload() }
             },
             onFriendClick = { account ->
                 ChatActivity.start(requireContext(), account.username)
@@ -57,55 +56,76 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
 
         view.findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
             R.id.fabAddFriend
-        ).setOnClickListener { showAddFriendDialog() }
+        ).setOnClickListener { showAddFriend() }
     }
 
     override fun onResume() {
         super.onResume()
-        refresh()
+        reload()
     }
 
-    fun refresh() {
+    /** Pulls fresh state from the server, then renders. */
+    fun reload() {
+        if (!isAdded || loading) return
+        val ctx = requireContext()
+        if (!Social.isCloud(ctx)) {
+            render()
+            return
+        }
+        loading = true
+        Social.refreshAsync(ctx) {
+            loading = false
+            render()
+        }
+    }
+
+    /** Renders cards from the local cache — never touches the network. */
+    fun render() {
         if (!isAdded) return
         val ctx = requireContext()
-        val me = Auth.currentUsername(ctx) ?: return
+        val me = Social.me(ctx) ?: return
 
-        Store.rebuildSocial(ctx)
-
-        val incoming = Auth.pendingFor(ctx, me).mapNotNull { Auth.find(ctx, it.from) }
-        val outgoing = Auth.sentInvites(ctx, me)
-        val friends = Auth.friendsOf(ctx, me)
+        val incoming = Social.incoming(ctx)
+        val outgoing = Social.outgoing(ctx)
+        val friends = Social.friendsOf(ctx, me)
 
         val rows = mutableListOf<FriendsAdapter.Row>()
         rows.addAll(incoming.map { FriendsAdapter.Row.RequestRow(it) })
-        rows.addAll(outgoing.map { FriendsAdapter.Row.SentRow(it) })
+        rows.addAll(outgoing.map { FriendsAdapter.Row.SentRow(it.username, it.displayName, false) })
         rows.addAll(friends.map { FriendsAdapter.Row.FriendRow(it) })
         adapter.items = rows
 
         emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        emptyView.text = emptyHint(ctx, me)
+        emptyView.text = emptyHint(ctx, me, friends)
     }
 
-    /** Says exactly who can be added, so nobody is left guessing. */
-    private fun emptyHint(ctx: android.content.Context, me: String): String {
-        val others = Auth.otherAccounts(ctx, me)
+    private fun emptyHint(ctx: android.content.Context, me: String, friends: List<Account>): String {
+        if (Social.isCloud(ctx)) {
+            return getString(R.string.no_friends_cloud)
+        }
+        val others = Social.addable(ctx, me)
         return if (others.isEmpty()) {
             getString(R.string.no_friends_single_account)
-        } else {
+        } else if (friends.isEmpty()) {
             getString(R.string.no_friends_here, others.joinToString(", ") { "@${it.username}" })
+        } else {
+            getString(R.string.no_friends)
         }
     }
 
     // ------------------------------------------------------------ add friend
 
-    private fun showAddFriendDialog() {
+    private fun showAddFriend() {
         val ctx = requireContext()
-        val me = Auth.currentUsername(ctx) ?: return
-        val others = Auth.otherAccounts(ctx, me)
+        val me = Social.me(ctx) ?: return
 
+        if (Social.isCloud(ctx)) {
+            showSearchDialog(ctx)
+            return
+        }
+
+        val others = Social.addable(ctx, me)
         if (others.isEmpty()) {
-            // Nothing to pick from: explain the two-account flow instead of
-            // letting people type into a void.
             AlertDialog.Builder(ctx)
                 .setTitle(R.string.add_friend)
                 .setMessage(R.string.no_friends_single_account_long)
@@ -120,22 +140,60 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
         AlertDialog.Builder(ctx)
             .setTitle(R.string.add_friend)
             .setItems(labels.toTypedArray()) { _, which ->
-                if (which == others.size) {
-                    showTypedDialog(ctx, me)
-                } else {
-                    send(ctx, me, others[which].username)
-                }
+                if (which == others.size) showTypedDialog(ctx) else send(ctx, others[which].username)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    private fun showTypedDialog(ctx: android.content.Context, me: String) {
+    /** Cloud mode: search the server for a username, then tap to add. */
+    private fun showSearchDialog(ctx: android.content.Context) {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val input = EditText(ctx).apply {
+            hint = getString(R.string.search_friend_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setSingleLine(true)
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.add_friend)
+            .setView(input)
+            .setPositiveButton(R.string.search) { _, _ ->
+                val query = input.text.toString()
+                toast(getString(R.string.searching))
+                Social.search(ctx, query) { hits -> showResults(ctx, query, hits) }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showResults(ctx: android.content.Context, query: String, hits: List<Account>) {
+        if (!isAdded) return
+        if (hits.isEmpty()) {
+            val name = com.aether.chat.data.Auth.normalize(query)
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.add_friend)
+                .setMessage(getString(R.string.no_account_yet, name))
+                .setPositiveButton(R.string.save_invite) { _, _ -> send(ctx, name) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return
+        }
+        val labels = hits.map { "${it.displayName}   @${it.username}" }.toTypedArray()
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.add_friend)
+            .setItems(labels) { _, which -> send(ctx, hits[which].username) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showTypedDialog(ctx: android.content.Context) {
+        val pad = (20 * resources.displayMetrics.density).toInt()
         val input = EditText(ctx).apply {
             hint = getString(R.string.hint_username)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setSingleLine(true)
-            val pad = (20 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad / 2, pad, pad / 2)
         }
 
@@ -143,56 +201,26 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
             .setTitle(R.string.add_friend)
             .setView(input)
             .setPositiveButton(R.string.send_request) { _, _ ->
-                handleTyped(ctx, me, input.text.toString())
+                send(ctx, input.text.toString())
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    /** Sends straight away if the account exists, otherwise offers an invite. */
-    private fun handleTyped(ctx: android.content.Context, me: String, typed: String) {
-        val target = Auth.targetAccount(ctx, typed)
-        if (target != null) {
-            send(ctx, me, typed)
-            return
-        }
-        val username = Auth.normalize(typed)
-        if (username.isEmpty()) {
-            toast("Enter a username")
-            return
-        }
-        if (!Auth.isValidUsername(username)) {
-            toast("Usernames are 3-20 characters: a-z, 0-9, _ — got '$username'")
-            return
-        }
-        AlertDialog.Builder(ctx)
-            .setTitle(R.string.invite_title)
-            .setMessage(getString(R.string.invite_body, username))
-            .setPositiveButton(R.string.save_invite) { _, _ ->
-                val error = Auth.sendRequest(ctx, me, username, allowUnknown = true)
-                if (error == null) {
-                    toast(getString(R.string.invite_saved, username))
-                    refresh()
-                } else {
-                    toast(error)
-                }
+    private fun send(ctx: android.content.Context, username: String) {
+        toast(getString(R.string.sending))
+        Social.sendRequestAsync(ctx, username) { error ->
+            if (error == null) {
+                toast(getString(R.string.request_sent_to, username))
+                reload()
+            } else {
+                toast(error)
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun send(ctx: android.content.Context, me: String, username: String) {
-        val error = Auth.sendRequest(ctx, me, username)
-        if (error == null) {
-            val target = Auth.find(ctx, username)
-            toast("Request sent to ${target?.displayName ?: "@$username"}")
-            refresh()
-        } else {
-            toast(error)
         }
     }
 
     private fun toast(message: String) {
+        if (!isAdded) return
         Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
     }
 }

@@ -25,7 +25,8 @@ import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.aether.chat.R
-import com.aether.chat.data.Auth
+import com.aether.chat.data.Social
+import com.aether.chat.data.Sync
 import com.aether.chat.data.Message
 import com.aether.chat.data.MsgType
 import com.aether.chat.data.Store
@@ -83,7 +84,7 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Auth.currentUsername(this) == null) {
+        if (Social.me(this) == null) {
             startActivity(Intent(this, AuthActivity::class.java))
             finish()
             return
@@ -116,6 +117,35 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
         if (!::chat.isInitialized) return
         Store.markRead(chat.contact.id)
         adapter.notifyDataSetChanged()
+        startPolling()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stopPolling()
+    }
+
+    private val pollTick = object : Runnable {
+        override fun run() {
+            if (!::chat.isInitialized) return
+            Sync.pullAsync(this@ChatActivity) { count ->
+                if (count > 0 && !isFinishing) {
+                    Store.markRead(chat.contact.id)
+                    adapter.notifyDataSetChanged()
+                    handler.post { scrollToEnd() }
+                }
+            }
+            handler.postDelayed(this, 2_500)
+        }
+    }
+
+    private fun startPolling() {
+        handler.removeCallbacks(pollTick)
+        if (Sync.needsCloud(this)) handler.postDelayed(pollTick, 1_200)
+    }
+
+    private fun stopPolling() {
+        handler.removeCallbacks(pollTick)
     }
 
     override fun onStop() {
@@ -209,6 +239,7 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
         messageInput.setText("")
         onMessageAdded(message)
         scheduleDelivery(message)
+        Sync.upload(this, chat.contact.id, message)
         scheduleReply()
     }
 
@@ -302,6 +333,7 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
         Store.addMessage(chat.contact.id, message)
         onMessageAdded(message)
         scheduleDelivery(message)
+        Sync.upload(this, chat.contact.id, message)
         scheduleReply()
     }
 
@@ -363,6 +395,7 @@ class ChatActivity : AppCompatActivity(), ChatAdapter.Listener {
             Store.addMessage(chat.contact.id, message)
             onMessageAdded(message)
             scheduleDelivery(message)
+            Sync.upload(this, chat.contact.id, message)
             scheduleReply()
         } catch (e: Exception) {
             e.printStackTrace()
