@@ -63,6 +63,16 @@ class AuthActivity : AppCompatActivity() {
         }
         serverLink.setOnClickListener { showServerDialog() }
 
+        // Tapping the mode line runs a real round-trip to the server.
+        modeLabel.setOnClickListener {
+            val label = modeLabel.text
+            modeLabel.text = getString(R.string.testing_connection)
+            Cloud.async({ Cloud.probe(this) }) { result ->
+                toast(result.getOrElse { "Connection problem: ${it.message}" })
+                modeLabel.text = label
+            }
+        }
+
         findViewById<TextView>(R.id.footerVersion)?.text =
             getString(R.string.auth_footer) + " · v" + versionName()
 

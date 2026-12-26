@@ -158,6 +158,19 @@ object Cloud {
                 ?: ""
             if (code !in 200..299) throw CloudError(extractError(text, code))
             return text
+        } catch (e: java.net.SocketException) {
+            throw CloudError(
+                "Network blocked (${e.message ?: "permission denied"}) — " +
+                    "this build must be allowed to use the internet"
+            )
+        } catch (e: java.net.UnknownHostException) {
+            throw CloudError("No internet connection")
+        } catch (e: java.net.SocketTimeoutException) {
+            throw CloudError("The server took too long to answer — try again")
+        } catch (e: CloudError) {
+            throw e
+        } catch (e: Exception) {
+            throw CloudError(e.message ?: "Could not reach the server")
         } finally {
             conn.disconnect()
         }
@@ -374,6 +387,19 @@ object Cloud {
     /** ISO timestamp [seconds] in the past, used as a poll cursor. */
     fun isoSecondsAgo(seconds: Long): String =
         java.time.OffsetDateTime.now().minusSeconds(seconds).toString()
+
+    /**
+     * Round-trip check used by the sign-in screen: proves the device can reach
+     * the project, that the schema is installed, and reports the real reason
+     * when it cannot (permission, DNS, wrong key…).
+     */
+    fun probe(ctx: Context): String = try {
+        val body = JSONObject().put("p_token", "00000000-0000-0000-0000-000000000000")
+        post(ctx, "aether_uid", body)
+        "Connected to ${baseUrl(ctx).removePrefix("https://")} — server and schema OK"
+    } catch (e: Exception) {
+        "Connection problem: ${e.message ?: "unknown"}"
+    }
 
     // --------------------------------------------------------------- helpers
 
