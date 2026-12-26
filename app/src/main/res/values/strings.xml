@@ -26,7 +26,7 @@
 
     <!-- Friends -->
     <string name="add_friend">Add friend</string>
-    <string name="add_friend_hint">Type your friend&#39;s username (the one they signed up with).</string>
+    <string name="add_friend_hint">Type the username your friend signed up with.</string>
     <string name="send_request">Send request</string>
     <string name="request_sent">Request sent</string>
     <string name="accept">Accept</string>
