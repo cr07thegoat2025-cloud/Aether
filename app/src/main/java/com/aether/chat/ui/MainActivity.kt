@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 when (position) {
                     0 -> pagerAdapter.chatsFragment.refresh()
-                    1 -> pagerAdapter.friendsFragment.refresh()
+                    1 -> pagerAdapter.friendsFragment.reload()
                     else -> pagerAdapter.callsFragment.refresh()
                 }
                 updateFriendBadge()

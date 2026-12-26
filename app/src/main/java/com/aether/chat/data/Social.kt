@@ -219,6 +219,21 @@ object Social {
         }
     }
 
+    /** One-screen summary for the About dialog. */
+    fun summary(ctx: Context, me: String): String {
+        val friends = friendsOf(ctx, me).size
+        val incomingCount = incoming(ctx).size
+        val outgoingCount = outgoing(ctx).size
+        return buildString {
+            append("Signed in as @$me\n")
+            append("Mode: ")
+            append(if (isCloud(ctx)) "cloud (friends sync across devices)" else "local (this device only)")
+            append("\nFriends: ").append(friends)
+            append("\nRequests waiting for you: ").append(incomingCount)
+            append("\nRequests you sent: ").append(outgoingCount)
+        }
+    }
+
     /** Server-side username search (cloud mode). */
     fun search(ctx: Context, query: String, done: (List<Account>) -> Unit) {
         val app = ctx.applicationContext

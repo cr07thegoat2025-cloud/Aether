@@ -105,7 +105,9 @@ object Cloud {
             .remove(KEY_MSG_CURSOR).remove(KEY_CALL_CURSOR)
             .apply()
         if (token != null && isConfigured(ctx)) {
-            io.execute { runCatching { rpc(ctx, "aether_logout", JSONObject().put("p_token", token)) } }
+            io.execute {
+                runCatching { post(ctx, "aether_logout", JSONObject().put("p_token", token)) }
+            }
         }
     }
 
