@@ -23,6 +23,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pagerAdapter: MainPagerAdapter
     private var tabsRef: TabLayout? = null
     private var announcedRequests = -1
+    private var ringing = false
+    private var lastRungCallId: String? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Pulls new messages + friendship changes while the app is in front. */
@@ -36,6 +38,7 @@ class MainActivity : AppCompatActivity() {
                 updateFriendBadge()
                 pagerAdapter.friendsFragment.render()
             }
+            if (Social.isCloud(this@MainActivity)) ringIfCalled()
             handler.postDelayed(this, 4_000)
         }
     }
@@ -130,6 +133,26 @@ class MainActivity : AppCompatActivity() {
                 resources.getQuantityString(R.plurals.friend_requests_waiting, waiting, waiting),
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+    /** Rings for an incoming cloud call (offer pushed by a friend). */
+    private fun ringIfCalled() {
+        if (ringing) return
+        Cloud.async({ Cloud.pollCalls(this) }) { result ->
+            val events = result.getOrElse { emptyList() }
+            val offer = events.lastOrNull { it.kind == "offer" } ?: return@async
+            if (offer.id == lastRungCallId) return@async
+            if (!Store.hasChat(offer.from)) return@async
+            lastRungCallId = offer.id
+            ringing = true
+            CallActivity.start(
+                this,
+                offer.from,
+                outgoing = false,
+                offerSdp = offer.payload.optString("sdp")
+            )
+            handler.postDelayed({ ringing = false }, 5_000)
         }
     }
 

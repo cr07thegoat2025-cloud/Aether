@@ -65,6 +65,8 @@
     <string name="no_account_yet">No account called @%1$s exists yet. You can still save the request — they will see it the moment they sign up.</string>
     <string name="no_friends_cloud">No friends yet — tap + and search for your friend by username</string>
     <string name="incoming_call">Incoming call…</string>
+    <string name="call_declined">Call declined</string>
+    <string name="call_ended">Call ended</string>
 
     <plurals name="friend_requests_waiting">
         <item quantity="one">You have %1$d friend request waiting — open the Friends tab</item>

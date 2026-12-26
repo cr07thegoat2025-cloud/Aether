@@ -324,6 +324,32 @@ object Cloud {
         return out
     }
 
+    /** Poll call events after [since] without touching the shared cursor. */
+    fun pollCallEvents(ctx: Context, since: String): List<CallEvent> {
+        val text = runCatching {
+            call(ctx, "aether_call_poll", JSONObject().put("p_since", since))
+        }.getOrElse { return emptyList() }
+        val arr = runCatching { JSONArray(text) }.getOrElse { return emptyList() }
+        val out = ArrayList<CallEvent>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.add(
+                CallEvent(
+                    id = o.getString("id"),
+                    kind = o.getString("kind"),
+                    from = o.getString("from"),
+                    payload = o.optJSONObject("payload") ?: JSONObject(),
+                    createdAt = o.optString("created_at", "")
+                )
+            )
+        }
+        return out
+    }
+
+    /** ISO timestamp [seconds] in the past, used as a poll cursor. */
+    fun isoSecondsAgo(seconds: Long): String =
+        java.time.OffsetDateTime.now().minusSeconds(seconds).toString()
+
     // --------------------------------------------------------------- helpers
 
     /** Runs [work] on a worker thread and [done] on the main thread. */
