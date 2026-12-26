@@ -152,7 +152,8 @@ object Rtc {
     // ------------------------------------------------------------- internals
 
     private val observer = object : PeerConnection.Observer {
-        override fun onSignalingChange(state: PeerConnection.SignalingState) {}
+        override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+
         override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
             when (state) {
                 PeerConnection.IceConnectionState.CONNECTED,
@@ -162,18 +163,24 @@ object Rtc {
             }
         }
 
-        override fun onIceConnectionReceivingChange(receiving: Boolean) {}
-        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {}
+        override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
+            if (state == PeerConnection.PeerConnectionState.CONNECTED) onConnected?.invoke()
+            if (state == PeerConnection.PeerConnectionState.FAILED) onFailed?.invoke("Connection failed")
+        }
+
+        override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
+
         override fun onIceCandidate(candidate: IceCandidate) {
             onIce?.invoke(candidate)
         }
 
-        override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
-        override fun onAddStream(stream: MediaStream) {}
-        override fun onRemoveStream(stream: MediaStream) {}
-        override fun onDataChannel(channel: DataChannel) {}
-        override fun onRenegotiationNeeded() {}
-        override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
+        override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) = Unit
+        override fun onAddStream(stream: MediaStream) = Unit
+        override fun onRemoveStream(stream: MediaStream) = Unit
+        override fun onDataChannel(channel: DataChannel) = Unit
+        override fun onRenegotiationNeeded() = Unit
+        override fun onAddTrack(receiver: RtpReceiver, mediaStreams: Array<MediaStream>) = Unit
     }
 
     private open class SdpObserverAdapter : SdpObserver {
