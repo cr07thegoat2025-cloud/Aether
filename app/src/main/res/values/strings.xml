@@ -48,12 +48,13 @@
     <!-- Cloud / server -->
     <string name="mode_local">Offline mode — accounts live on this phone only</string>
     <string name="mode_cloud">Connected to %1$s</string>
+    <string name="mode_cloud_default">Online — friends on any phone can find you</string>
     <string name="server_connect">Connect a server →</string>
     <string name="server_change">Server settings →</string>
     <string name="server_settings">Aether server</string>
     <string name="server_dialog_help">Paste the values from your Supabase project (Settings → API). Run supabase/schema.sql once first.</string>
     <string name="server_saved">Connected to %1$s</string>
-    <string name="server_clear">Disconnect</string>
+    <string name="server_clear">Use Aether cloud</string>
     <string name="save">Save</string>
     <string name="connecting">Connecting…</string>
     <string name="search_friend_hint">Search by username</string>

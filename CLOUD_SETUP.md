@@ -1,13 +1,24 @@
-# Aether cloud setup (10 minutes, free)
+# Aether cloud — already set up for you ✅
 
-Aether is a **real** messenger once it is connected to a Supabase project: your
-account and your friends live on the server, so you and your friend on
-different phones can find each other, chat, and call.
+**You do not need to do anything.** Aether v1.2.1 ships pre-connected to its
+Supabase project (URL + public anon key are compiled in), and the database
+schema is already installed and verified:
 
-Without a server the app still works, but only with accounts on the same phone
-(that is the old offline mode).
+| Check | Result |
+| --- | --- |
+| Tables | `aether_users`, `aether_sessions`, `aether_friendships`, `aether_requests`, `aether_messages`, `aether_calls` |
+| Security | RLS enabled on all six, **zero** policies — the public key cannot read them directly |
+| Verified end to end | signup → login → search → send/accept request → friends on both sides → text + voice message → call offer/poll |
+| Verified blocked | a non-friend trying to message is rejected by Postgres (`You are not friends with @alice`) |
+
+Install the APK, sign up, and your friend on the other phone (same APK) can find
+you by username. Nothing to paste, nothing to run.
 
 ---
+
+## Optional: run your own project
+
+If you ever want your own backend, the steps below are all that is needed.
 
 ## 1. Create the project
 

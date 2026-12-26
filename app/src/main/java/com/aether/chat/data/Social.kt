@@ -139,7 +139,11 @@ object Social {
             done?.run()
             return
         }
-        Cloud.async({ refresh(app) }) { done?.run() }
+        Cloud.async({ refresh(app) }) {
+            // New friends must appear in the chat list without a restart.
+            Store.rebuildSocial(app)
+            done?.run()
+        }
     }
 
     // ---------------------------------------------------------------- actions

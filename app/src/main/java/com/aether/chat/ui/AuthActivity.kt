@@ -87,10 +87,10 @@ class AuthActivity : AppCompatActivity() {
         confirmInput.error = null
 
         val cloud = Cloud.isConfigured(this)
-        modeLabel.text = if (cloud) {
-            getString(R.string.mode_cloud, Cloud.baseUrl(this).removePrefix("https://"))
-        } else {
-            getString(R.string.mode_local)
+        modeLabel.text = when {
+            !cloud -> getString(R.string.mode_local)
+            Cloud.isDefaultServer(this) -> getString(R.string.mode_cloud_default)
+            else -> getString(R.string.mode_cloud, Cloud.baseUrl(this).removePrefix("https://"))
         }
         serverLink.text = if (cloud) {
             getString(R.string.server_change)
