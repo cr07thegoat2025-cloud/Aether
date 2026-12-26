@@ -6,7 +6,7 @@
 
 | Feature | Details |
 | --- | --- |
-| ☁️ **Cross-device** | Connect a free Supabase project and your account + friends live on the server, so you and a friend on **different phones** can find each other — see [CLOUD_SETUP.md](CLOUD_SETUP.md). Works offline too (on-device accounts) if no server is set up |
+| ☁️ **Cross-device** | Pre-connected to Aether's Supabase backend — sign up and a friend on **another phone** can add you by username, chat and call. No setup screen, no keys to paste. See [CLOUD_SETUP.md](CLOUD_SETUP.md) to point it at your own project |
 | 🔐 **Accounts** | Username/password sign-up and login (bcrypt on the server, PBKDF2 on-device when offline), persistent sessions, log out / switch accounts |
 | 👥 **Friends** | Add friends by username (a leading `@` or their display name works too), accept/decline requests, see requests you sent, friends list with one-tap chat and call |
 | 💬 **Text messages** | WhatsApp-style chat bubbles, delivery ticks (✓ → ✓✓), timestamps, copy/delete message actions — conversations are scoped per account, so two accounts on one device text each other for real |
