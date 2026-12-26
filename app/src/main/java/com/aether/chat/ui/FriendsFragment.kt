@@ -1,6 +1,7 @@
 package com.aether.chat.ui
 
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
@@ -29,14 +30,10 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
                 val error = Auth.acceptRequest(ctx, account.username, me)
                 if (error == null) {
                     Store.rebuildSocial(ctx)
-                    Toast.makeText(
-                        ctx,
-                        "You are now friends with ${account.displayName}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    toast("You and ${account.displayName} are now friends")
                     refresh()
                 } else {
-                    Toast.makeText(ctx, error, Toast.LENGTH_SHORT).show()
+                    toast(error)
                 }
             },
             onDecline = { account ->
@@ -73,11 +70,15 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
         val ctx = requireContext()
         val me = Auth.currentUsername(ctx) ?: return
 
-        val requests = Auth.pendingFor(ctx, me).mapNotNull { Auth.find(ctx, it.from) }
+        Store.rebuildSocial(ctx)
+
+        val incoming = Auth.pendingFor(ctx, me).mapNotNull { Auth.find(ctx, it.from) }
+        val outgoing = Auth.sentRequests(ctx, me)
         val friends = Auth.friendsOf(ctx, me)
 
         val rows = mutableListOf<FriendsAdapter.Row>()
-        rows.addAll(requests.map { FriendsAdapter.Row.RequestRow(it) })
+        rows.addAll(incoming.map { FriendsAdapter.Row.RequestRow(it) })
+        rows.addAll(outgoing.map { FriendsAdapter.Row.SentRow(it) })
         rows.addAll(friends.map { FriendsAdapter.Row.FriendRow(it) })
         adapter.items = rows
 
@@ -89,7 +90,8 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
         val me = Auth.currentUsername(ctx) ?: return
 
         val input = EditText(ctx).apply {
-            hint = "@username"
+            hint = getString(R.string.hint_username)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setSingleLine(true)
             val pad = (20 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad / 2, pad, pad / 2)
@@ -97,22 +99,25 @@ class FriendsFragment : Fragment(R.layout.fragment_friends) {
 
         AlertDialog.Builder(ctx)
             .setTitle(R.string.add_friend)
+            .setMessage(getString(R.string.add_friend_hint))
             .setView(input)
             .setPositiveButton(R.string.send_request) { _, _ ->
-                val username = input.text.toString()
-                val error = Auth.sendRequest(ctx, me, username)
+                val typed = input.text.toString()
+                val error = Auth.sendRequest(ctx, me, typed)
                 if (error == null) {
-                    Toast.makeText(
-                        ctx,
-                        "Request sent to @${username.trim().lowercase()}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val target = Auth.find(ctx, typed)
+                    val label = target?.let { "@${it.username}" } ?: typed
+                    toast("Request sent to $label")
                     refresh()
                 } else {
-                    Toast.makeText(ctx, error, Toast.LENGTH_LONG).show()
+                    toast(error)
                 }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
     }
 }

@@ -41,6 +41,24 @@ object Auth {
     private val USERNAME_RE = Regex("^[a-z0-9_]{3,20}$")
     private val random = SecureRandom()
 
+    /**
+     * Cleans up whatever a keyboard or clipboard produced before it is compared
+     * against a stored username: drops a leading "@", every kind of whitespace,
+     * and invisible/zero-width characters (ZWSP, ZWJ, BOM, soft hyphen) that
+     * autocorrect likes to smuggle in.
+     */
+    fun normalize(raw: String): String {
+        val cleaned = StringBuilder()
+        for (ch in raw.trim()) {
+            if (ch == '@') continue
+            if (ch.isWhitespace() || ch.code < 32) continue
+            if (ch.code in 0x200B..0x200F) continue
+            if (ch.code == 0xFEFF || ch.code == 0x00AD || ch.code == 0x2060) continue
+            cleaned.append(ch)
+        }
+        return cleaned.toString().lowercase()
+    }
+
     // ---------------------------------------------------------------- session
 
     private fun prefs(ctx: Context) =
@@ -66,7 +84,7 @@ object Auth {
     /** Returns null on success or a human-readable error message. */
     fun signup(ctx: Context, displayName: String, usernameRaw: String, password: String): String? {
         val name = displayName.trim()
-        val username = usernameRaw.trim().lowercase()
+        val username = normalize(usernameRaw)
         if (name.length < 2) return "Display name is too short"
         if (!USERNAME_RE.matches(username)) {
             return "Username must be 3-20 characters: a-z, 0-9, _"
@@ -92,9 +110,9 @@ object Auth {
     }
 
     fun login(ctx: Context, usernameRaw: String, password: String): String? {
-        val username = usernameRaw.trim().lowercase()
+        val username = normalize(usernameRaw)
         val account = loadAccounts(ctx).firstOrNull { it.username == username }
-            ?: return "No account with that username"
+            ?: return "No account called '@$username' on this device"
         if (hashPassword(password, account.salt) != account.passwordHash) {
             return "Incorrect password"
         }
@@ -111,8 +129,26 @@ object Auth {
     // --------------------------------------------------------------- friends
 
     fun find(ctx: Context, usernameRaw: String): Account? {
-        val username = usernameRaw.trim().lowercase()
+        val username = normalize(usernameRaw)
         return loadAccounts(ctx).firstOrNull { it.username == username }
+    }
+
+    /** Resolves a typed string to an account by username, then by display name. */
+    private fun resolve(ctx: Context, raw: String): Account? {
+        val needle = normalize(raw)
+        val accounts = loadAccounts(ctx)
+        accounts.firstOrNull { it.username == needle }?.let { return it }
+        val typed = raw.trim()
+        return accounts.firstOrNull { it.displayName.equals(typed, ignoreCase = true) }
+    }
+
+    /** Friend requests [username] has sent that nobody has answered yet. */
+    fun sentRequests(ctx: Context, username: String): List<Account> {
+        val social = loadSocial(ctx)
+        val accounts = loadAccounts(ctx)
+        return social.requests
+            .filter { it.from == username }
+            .mapNotNull { request -> accounts.firstOrNull { it.username == request.to } }
     }
 
     fun friendsOf(ctx: Context, username: String): List<Account> {
@@ -140,18 +176,30 @@ object Auth {
 
     /** Returns null on success or a human-readable error message. */
     fun sendRequest(ctx: Context, from: String, toRaw: String): String? {
-        val to = toRaw.trim().lowercase()
+        val to = normalize(toRaw)
+        if (to.isEmpty()) return "Enter a username"
         if (to == from) return "You can't add yourself"
-        if (!USERNAME_RE.matches(to)) return "Enter a valid username"
-        if (loadAccounts(ctx).none { it.username == to }) return "No account with that username"
-        if (areFriends(ctx, from, to)) return "You're already friends"
+
+        // Look the account up before complaining about format, so the error is
+        // always the useful one (typing someone's display name also works).
+        val target = resolve(ctx, toRaw) ?: return if (USERNAME_RE.matches(to)) {
+            "No account called '@$to' — check the spelling"
+        } else {
+            "Usernames are 3-20 characters: a-z, 0-9, _"
+        }
+        if (target.username == from) return "You can't add yourself"
+        if (areFriends(ctx, from, target.username)) {
+            return "You're already friends with ${target.displayName}"
+        }
 
         val social = loadSocial(ctx)
-        if (social.requests.any { it.from == from && it.to == to }) return "Request already sent"
-        if (social.requests.any { it.from == to && it.to == from }) {
-            return "They already sent you a request — accept it below"
+        if (social.requests.any { it.from == from && it.to == target.username }) {
+            return "Request already sent — waiting for ${target.displayName}"
         }
-        social.requests.add(FriendRequest(from, to, System.currentTimeMillis()))
+        if (social.requests.any { it.from == target.username && it.to == from }) {
+            return "${target.displayName} already sent you a request — accept it below"
+        }
+        social.requests.add(FriendRequest(from, target.username, System.currentTimeMillis()))
         saveSocial(ctx, social)
         return null
     }

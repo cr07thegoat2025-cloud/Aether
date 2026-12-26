@@ -62,6 +62,9 @@ object Store {
         if (user == currentUser && chats.isNotEmpty()) return
         currentUser = user
         loadOrCreate(context, user)
+        // Friendships made while this user was logged out (e.g. the other side
+        // accepted a request) must show up as chats on login.
+        rebuildSocial(context)
     }
 
     /** Clears all in-memory state — call on logout. */

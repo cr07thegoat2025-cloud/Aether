@@ -68,6 +68,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }.attach()
+
+        // Lists are cached per tab, so refresh whichever one becomes visible:
+        // a new friendship shows up in Chats/Calls straight after accepting.
+        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                when (position) {
+                    0 -> pagerAdapter.chatsFragment.refresh()
+                    1 -> pagerAdapter.friendsFragment.refresh()
+                    else -> pagerAdapter.callsFragment.refresh()
+                }
+            }
+        })
     }
 
     private fun confirmLogout() {
