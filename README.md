@@ -6,21 +6,25 @@
 
 | Feature | Details |
 | --- | --- |
-| 🔐 **Accounts** | Username/password sign-up and login (PBKDF2-hashed, stored on-device), persistent sessions, log out / switch accounts |
+| ☁️ **Cross-device** | Connect a free Supabase project and your account + friends live on the server, so you and a friend on **different phones** can find each other — see [CLOUD_SETUP.md](CLOUD_SETUP.md). Works offline too (on-device accounts) if no server is set up |
+| 🔐 **Accounts** | Username/password sign-up and login (bcrypt on the server, PBKDF2 on-device when offline), persistent sessions, log out / switch accounts |
 | 👥 **Friends** | Add friends by username (a leading `@` or their display name works too), accept/decline requests, see requests you sent, friends list with one-tap chat and call |
 | 💬 **Text messages** | WhatsApp-style chat bubbles, delivery ticks (✓ → ✓✓), timestamps, copy/delete message actions — conversations are scoped per account, so two accounts on one device text each other for real |
 | 🎤 **Voice messages** | Record with the mic button, animated waveform playback, real duration, cancel or send |
-| 📞 **Calls** | Full call screen with ringing states, call timer, mute / speaker / video toggles, plus a recent-calls log with incoming / outgoing / missed history |
+| 📞 **Calls** | **Real peer-to-peer voice calls** between devices over WebRTC (offer/answer + trickle ICE signalled through Supabase), full-screen call UI with a timer and mute/speaker, plus a recent-calls log. Falls back to the simulated call screen when no server is connected |
 | 📎 **Documents** | Attach any file from your device via the system file picker, stored safely and opened with any app through FileProvider |
 | 🔍 **Search** | Instantly filter chats by name or number |
 | 🎨 **Design** | Signature Aether green, chat wallpaper background, unread badges, circular avatars, dark call screen |
 
 Every new account gets a welcome conversation from the official **Aether**
-account with quick tips. Accounts, friendships and conversations are
-persisted locally (JSON store), so everything survives restarts. Because the
-data lives on-device, sign up a second account (log out → sign up) to text
-and call a friend from both sides — a server backend can be layered on later
-without restructuring the data layer.
+account with quick tips. Conversations are cached locally (JSON store) so the
+app is instant and works offline; when a Supabase project is connected they
+sync through it, which is what makes friends, messages and calls work between
+two different phones (see [CLOUD_SETUP.md](CLOUD_SETUP.md) — 10 minutes, free).
+
+> **Call note:** audio is peer-to-peer using public STUN servers. Calls work on
+> the same Wi-Fi and on most home/mobile networks; a strict (symmetric) NAT
+> needs a TURN relay, which can be added to `Rtc.kt` later.
 
 ## Install
 
