@@ -31,6 +31,18 @@ object Cloud {
     private const val KEY_MSG_CURSOR = "msg_cursor"
     private const val KEY_CALL_CURSOR = "call_cursor"
 
+    /**
+     * Aether ships pre-connected to its own Supabase project, so a fresh
+     * install works with no setup screen. Users can still point the app at
+     * their own project from the sign-in screen.
+     */
+    private const val DEFAULT_URL = "https://sgzbbbrhoskipnvclskl.supabase.co"
+    private const val DEFAULT_ANON =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+            "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNnemJiYnJob3NraXBudmNsc2tsIiwicm9sZSI6ImFub24i" +
+            "LCJpYXQiOjE3OTQ1NTU5OTQsImV4cCI6MjExMDEzMTk5NH0." +
+            "FWcOFkC8HSEegr4DoY_5fxmpQDuAnPhil3pUnxLywJs"
+
     private val io = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
@@ -62,13 +74,21 @@ object Cloud {
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun baseUrl(ctx: Context): String =
-        prefs(ctx).getString(KEY_URL, "")?.trim()?.trimEnd('/') ?: ""
+    fun baseUrl(ctx: Context): String {
+        val saved = prefs(ctx).getString(KEY_URL, "")?.trim()?.trimEnd('/') ?: ""
+        return if (saved.startsWith("http")) saved else DEFAULT_URL
+    }
 
-    fun anonKey(ctx: Context): String = prefs(ctx).getString(KEY_ANON, "") ?: ""
+    fun anonKey(ctx: Context): String {
+        val saved = prefs(ctx).getString(KEY_ANON, "")?.trim() ?: ""
+        return if (saved.length > 20) saved else DEFAULT_ANON
+    }
 
     fun isConfigured(ctx: Context): Boolean =
         baseUrl(ctx).startsWith("http") && anonKey(ctx).length > 20
+
+    /** True when the app is using the built-in project rather than a custom one. */
+    fun isDefaultServer(ctx: Context): Boolean = baseUrl(ctx) == DEFAULT_URL
 
     fun configure(ctx: Context, url: String, anon: String) {
         prefs(ctx).edit()
@@ -123,8 +143,13 @@ object Cloud {
             conn.readTimeout = 30_000
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Accept", "application/json")
-            conn.setRequestProperty("apikey", anonKey(ctx))
-            conn.setRequestProperty("Authorization", "Bearer ${anonKey(ctx)}")
+            val key = anonKey(ctx)
+            conn.setRequestProperty("apikey", key)
+            // Legacy JWT anon keys also authenticate; the new sb_publishable_
+            // keys must not be sent as a bearer token.
+            if (key.startsWith("eyJ")) {
+                conn.setRequestProperty("Authorization", "Bearer $key")
+            }
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
 
             val code = conn.responseCode

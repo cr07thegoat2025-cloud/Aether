@@ -11,8 +11,8 @@ android {
         applicationId = "com.aether.chat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.2.0"
+        versionCode = 6
+        versionName = "1.2.1"
 
         // WebRTC ships native libs for every ABI; phones only need these two.
         ndk {
