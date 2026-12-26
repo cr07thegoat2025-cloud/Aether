@@ -8,7 +8,6 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.aether.chat.R
 import com.aether.chat.data.Account
-import com.aether.chat.data.Auth
 
 /**
  * One list, three row types:
@@ -25,7 +24,7 @@ class FriendsAdapter(
 
     sealed class Row {
         data class RequestRow(val account: Account) : Row()
-        data class SentRow(val invite: Auth.SentInvite) : Row()
+        data class SentRow(val username: String, val displayName: String, val pendingAccount: Boolean) : Row()
         data class FriendRow(val account: Account) : Row()
     }
 
@@ -64,13 +63,13 @@ class FriendsAdapter(
             }
             is Row.SentRow -> {
                 val vh = holder as SentVH
-                vh.avatar.text = ChatsAdapter.initials(row.invite.displayName)
-                vh.avatar.background = ChatsAdapter.circle(colorFor(row.invite.username))
-                vh.name.text = row.invite.displayName
-                vh.username.text = if (row.invite.pendingAccount) {
-                    vh.itemView.context.getString(R.string.invite_waiting_signup, row.invite.username)
+                vh.avatar.text = ChatsAdapter.initials(row.displayName)
+                vh.avatar.background = ChatsAdapter.circle(colorFor(row.username))
+                vh.name.text = row.displayName
+                vh.username.text = if (row.pendingAccount) {
+                    vh.itemView.context.getString(R.string.invite_waiting_signup, row.username)
                 } else {
-                    "@${row.invite.username}"
+                    "@${row.username}"
                 }
             }
             is Row.FriendRow -> {

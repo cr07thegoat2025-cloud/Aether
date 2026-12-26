@@ -45,6 +45,27 @@
     <string name="ok">OK</string>
     <string name="about">About Aether</string>
 
+    <!-- Cloud / server -->
+    <string name="mode_local">Offline mode — accounts live on this phone only</string>
+    <string name="mode_cloud">Connected to %1$s</string>
+    <string name="server_connect">Connect a server →</string>
+    <string name="server_change">Server settings →</string>
+    <string name="server_settings">Aether server</string>
+    <string name="server_dialog_help">Paste the values from your Supabase project (Settings → API). Run supabase/schema.sql once first.</string>
+    <string name="server_saved">Connected to %1$s</string>
+    <string name="server_clear">Disconnect</string>
+    <string name="save">Save</string>
+    <string name="connecting">Connecting…</string>
+    <string name="search_friend_hint">Search by username</string>
+    <string name="search">Search</string>
+    <string name="no_results">No account found with that username</string>
+    <string name="searching">Searching…</string>
+    <string name="sending">Sending…</string>
+    <string name="request_sent_to">Request sent to %1$s</string>
+    <string name="no_account_yet">No account called @%1$s exists yet. You can still save the request — they will see it the moment they sign up.</string>
+    <string name="no_friends_cloud">No friends yet — tap + and search for your friend by username</string>
+    <string name="incoming_call">Incoming call…</string>
+
     <plurals name="friend_requests_waiting">
         <item quantity="one">You have %1$d friend request waiting — open the Friends tab</item>
         <item quantity="other">You have %1$d friend requests waiting — open the Friends tab</item>

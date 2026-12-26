@@ -9,7 +9,9 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.aether.chat.R
-import com.aether.chat.data.Auth
+import com.aether.chat.data.Cloud
+import com.aether.chat.data.Social
+import com.aether.chat.data.Sync
 import com.aether.chat.data.Store
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.tabs.TabLayout
@@ -21,11 +23,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pagerAdapter: MainPagerAdapter
     private var tabsRef: TabLayout? = null
     private var announcedRequests = -1
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Pulls new messages + friendship changes while the app is in front. */
+    private val ticker = object : Runnable {
+        override fun run() {
+            Sync.pullAsync(this@MainActivity) { count ->
+                if (count > 0 && !isFinishing) pagerAdapter.chatsFragment.refresh()
+            }
+            Social.refreshAsync(this@MainActivity) {
+                if (isFinishing) return@refreshAsync
+                updateFriendBadge()
+                pagerAdapter.friendsFragment.render()
+            }
+            handler.postDelayed(this, 4_000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (Auth.currentUsername(this) == null) {
+        if (Social.me(this) == null) {
             startActivity(Intent(this, AuthActivity::class.java))
             finish()
             return
@@ -91,13 +109,20 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(ticker)
+    }
+
     override fun onResume() {
         super.onResume()
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
         updateFriendBadge()
         // Tell the recipient that requests are waiting, otherwise they only
         // find them if they happen to open the Friends tab.
-        val me = Auth.currentUsername(this) ?: return
-        val waiting = Auth.pendingFor(this, me).size
+        val me = Social.me(this) ?: return
+        val waiting = Social.incoming(this).size
         if (waiting > 0 && waiting != announcedRequests) {
             announcedRequests = waiting
             Toast.makeText(
@@ -111,8 +136,8 @@ class MainActivity : AppCompatActivity() {
     /** Shows "(n)" on the Friends tab while requests are waiting. */
     private fun updateFriendBadge() {
         val tabs = tabsRef ?: return
-        val me = Auth.currentUsername(this) ?: return
-        val waiting = Auth.pendingFor(this, me).size
+        val me = Social.me(this) ?: return
+        val waiting = Social.incoming(this).size
         val tab = tabs.getTabAt(1) ?: return
         tab.text = if (waiting > 0) {
             getString(R.string.tab_friends_count, waiting)
@@ -123,10 +148,15 @@ class MainActivity : AppCompatActivity() {
 
     /** Version + account/friend state, so any problem is reportable in one screenshot. */
     private fun showAbout() {
-        val me = Auth.currentUsername(this) ?: return
+        val me = Social.me(this) ?: return
+        val mode = if (Social.isCloud(this)) {
+            "Online — ${Cloud.baseUrl(this)}"
+        } else {
+            "Offline — local accounts only"
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.about)
-            .setMessage("Aether v${versionName()}\n\n" + Auth.pendingSummary(this, me))
+            .setMessage("Aether v${versionName()}\n$mode\n\n" + Social.summary(this, me))
             .setPositiveButton(R.string.ok, null)
             .show()
     }
@@ -143,7 +173,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.action_logout)
             .setMessage(R.string.logout_confirm)
             .setPositiveButton(R.string.action_logout) { _, _ ->
-                Auth.logout(this)
+                Social.logout(this)
                 Store.reset()
                 startActivity(Intent(this, AuthActivity::class.java))
                 finishAffinity()

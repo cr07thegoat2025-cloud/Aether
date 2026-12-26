@@ -58,7 +58,7 @@ object Store {
             File(d, "voice").mkdirs()
             File(d, "docs").mkdirs()
         }
-        val user = Auth.currentUsername(context) ?: return
+        val user = Social.me(context) ?: return
         if (user == currentUser && chats.isNotEmpty()) return
         currentUser = user
         loadOrCreate(context, user)
@@ -79,7 +79,7 @@ object Store {
     /** Re-syncs contacts/chats with the current friendship list. */
     fun rebuildSocial(context: Context) {
         val user = currentUser ?: return
-        val friends = Auth.friendsOf(context, user)
+        val friends = Social.friendsOf(context, user)
 
         val keep = friends.map { it.username }.toMutableSet()
         keep.add(SYSTEM_ID)
@@ -138,6 +138,12 @@ object Store {
         if (!markAsRead) chat.unread += 1
         save()
     }
+
+    /** Used by the cloud sync to avoid showing a message twice. */
+    fun findMessage(chatId: String, id: String): Message? =
+        chats[chatId]?.messages?.firstOrNull { it.id == id }
+
+    fun hasChat(chatId: String): Boolean = chats.containsKey(chatId)
 
     fun markRead(chatId: String) {
         val chat = chats[chatId] ?: return
