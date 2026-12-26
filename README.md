@@ -7,7 +7,7 @@
 | Feature | Details |
 | --- | --- |
 | 🔐 **Accounts** | Username/password sign-up and login (PBKDF2-hashed, stored on-device), persistent sessions, log out / switch accounts |
-| 👥 **Friends** | Add friends by @username, accept/decline requests, friends list with one-tap chat and call |
+| 👥 **Friends** | Add friends by username (a leading `@` or their display name works too), accept/decline requests, see requests you sent, friends list with one-tap chat and call |
 | 💬 **Text messages** | WhatsApp-style chat bubbles, delivery ticks (✓ → ✓✓), timestamps, copy/delete message actions — conversations are scoped per account, so two accounts on one device text each other for real |
 | 🎤 **Voice messages** | Record with the mic button, animated waveform playback, real duration, cancel or send |
 | 📞 **Calls** | Full call screen with ringing states, call timer, mute / speaker / video toggles, plus a recent-calls log with incoming / outgoing / missed history |

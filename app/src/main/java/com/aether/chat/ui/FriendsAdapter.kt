@@ -10,8 +10,10 @@ import com.aether.chat.R
 import com.aether.chat.data.Account
 
 /**
- * Two row types in one list: pending friend requests (with accept/decline)
- * followed by the current friend list.
+ * One list, three row types:
+ *  1. incoming friend requests (accept / decline)
+ *  2. requests you sent that are still unanswered (read-only, "Request sent")
+ *  3. your friends (tap to chat, phone icon to call)
  */
 class FriendsAdapter(
     private val onAccept: (Account) -> Unit,
@@ -22,6 +24,7 @@ class FriendsAdapter(
 
     sealed class Row {
         data class RequestRow(val account: Account) : Row()
+        data class SentRow(val account: Account) : Row()
         data class FriendRow(val account: Account) : Row()
     }
 
@@ -31,18 +34,18 @@ class FriendsAdapter(
             notifyDataSetChanged()
         }
 
-    override fun getItemViewType(position: Int): Int =
-        when (items[position]) {
-            is Row.RequestRow -> TYPE_REQUEST
-            is Row.FriendRow -> TYPE_FRIEND
-        }
+    override fun getItemViewType(position: Int): Int = when (items[position]) {
+        is Row.RequestRow -> TYPE_REQUEST
+        is Row.SentRow -> TYPE_SENT
+        is Row.FriendRow -> TYPE_FRIEND
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == TYPE_REQUEST) {
-            RequestVH(inflater.inflate(R.layout.item_request, parent, false))
-        } else {
-            FriendVH(inflater.inflate(R.layout.item_friend, parent, false))
+        return when (viewType) {
+            TYPE_REQUEST -> RequestVH(inflater.inflate(R.layout.item_request, parent, false))
+            TYPE_SENT -> SentVH(inflater.inflate(R.layout.item_request_sent, parent, false))
+            else -> FriendVH(inflater.inflate(R.layout.item_friend, parent, false))
         }
     }
 
@@ -52,25 +55,32 @@ class FriendsAdapter(
         when (val row = items[position]) {
             is Row.RequestRow -> {
                 val vh = holder as RequestVH
-                val account = row.account
-                vh.avatar.text = ChatsAdapter.initials(account.displayName)
-                vh.avatar.background = ChatsAdapter.circle(colorFor(account.username))
-                vh.name.text = account.displayName
-                vh.username.text = "@${account.username}"
-                vh.accept.setOnClickListener { onAccept(account) }
-                vh.decline.setOnClickListener { onDecline(account) }
+                bindAvatar(vh.avatar, row.account)
+                vh.name.text = row.account.displayName
+                vh.username.text = "@${row.account.username}"
+                vh.accept.setOnClickListener { onAccept(row.account) }
+                vh.decline.setOnClickListener { onDecline(row.account) }
+            }
+            is Row.SentRow -> {
+                val vh = holder as SentVH
+                bindAvatar(vh.avatar, row.account)
+                vh.name.text = row.account.displayName
+                vh.username.text = "@${row.account.username}"
             }
             is Row.FriendRow -> {
                 val vh = holder as FriendVH
-                val account = row.account
-                vh.avatar.text = ChatsAdapter.initials(account.displayName)
-                vh.avatar.background = ChatsAdapter.circle(colorFor(account.username))
-                vh.name.text = account.displayName
-                vh.username.text = "@${account.username}"
-                vh.itemView.setOnClickListener { onFriendClick(account) }
-                vh.callBtn.setOnClickListener { onCall(account) }
+                bindAvatar(vh.avatar, row.account)
+                vh.name.text = row.account.displayName
+                vh.username.text = "@${row.account.username}"
+                vh.itemView.setOnClickListener { onFriendClick(row.account) }
+                vh.callBtn.setOnClickListener { onCall(row.account) }
             }
         }
+    }
+
+    private fun bindAvatar(avatar: TextView, account: Account) {
+        avatar.text = ChatsAdapter.initials(account.displayName)
+        avatar.background = ChatsAdapter.circle(colorFor(account.username))
     }
 
     class RequestVH(view: View) : RecyclerView.ViewHolder(view) {
@@ -79,6 +89,12 @@ class FriendsAdapter(
         val username: TextView = view.findViewById(R.id.username)
         val accept: View = view.findViewById(R.id.acceptBtn)
         val decline: View = view.findViewById(R.id.declineBtn)
+    }
+
+    class SentVH(view: View) : RecyclerView.ViewHolder(view) {
+        val avatar: TextView = view.findViewById(R.id.avatar)
+        val name: TextView = view.findViewById(R.id.name)
+        val username: TextView = view.findViewById(R.id.username)
     }
 
     class FriendVH(view: View) : RecyclerView.ViewHolder(view) {
@@ -90,7 +106,8 @@ class FriendsAdapter(
 
     companion object {
         private const val TYPE_REQUEST = 0
-        private const val TYPE_FRIEND = 1
+        private const val TYPE_SENT = 1
+        private const val TYPE_FRIEND = 2
 
         private val palette = intArrayOf(
             0xFFE91E63.toInt(),
