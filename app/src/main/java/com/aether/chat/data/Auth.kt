@@ -343,6 +343,21 @@ object Auth {
 
     // -------------------------------------------------------------- helpers
 
+    /** Small edit distance so a typo gets "did you mean ...?" instead of a dead end. */
+    private fun editDistance(a: String, b: String): Int {
+        val prev = IntArray(b.length + 1) { it }
+        val cur = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            cur[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                cur[j] = minOf(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+            }
+            System.arraycopy(cur, 0, prev, 0, cur.size)
+        }
+        return prev[b.length]
+    }
+
     private fun ByteArray.toHex(): String =
         joinToString("") { "%02x".format(it.toInt() and 0xFF) }
 
