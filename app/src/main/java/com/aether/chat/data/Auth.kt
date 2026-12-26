@@ -142,13 +142,27 @@ object Auth {
         return accounts.firstOrNull { it.displayName.equals(typed, ignoreCase = true) }
     }
 
+    /** Every account on this device except [except] — the add-friend picker. */
+    fun otherAccounts(ctx: Context, except: String?): List<Account> =
+        loadAccounts(ctx).filter { it.username != except }
+
+    /** A request you sent, which may point at a username that does not exist yet. */
+    data class SentInvite(val username: String, val displayName: String, val pendingAccount: Boolean)
+
     /** Friend requests [username] has sent that nobody has answered yet. */
-    fun sentRequests(ctx: Context, username: String): List<Account> {
+    fun sentInvites(ctx: Context, username: String): List<SentInvite> {
         val social = loadSocial(ctx)
         val accounts = loadAccounts(ctx)
         return social.requests
             .filter { it.from == username }
-            .mapNotNull { request -> accounts.firstOrNull { it.username == request.to } }
+            .map { request ->
+                val account = accounts.firstOrNull { it.username == request.to }
+                SentInvite(
+                    username = request.to,
+                    displayName = account?.displayName ?: "@${request.to}",
+                    pendingAccount = account == null
+                )
+            }
     }
 
     fun friendsOf(ctx: Context, username: String): List<Account> {
@@ -174,34 +188,76 @@ object Auth {
     fun pendingFor(ctx: Context, username: String): List<FriendRequest> =
         loadSocial(ctx).requests.filter { it.to == username }
 
-    /** Returns null on success or a human-readable error message. */
-    fun sendRequest(ctx: Context, from: String, toRaw: String): String? {
+    /** What [sendRequest] would do, without doing it — used to confirm invites. */
+    fun targetAccount(ctx: Context, raw: String): Account? = resolve(ctx, raw)
+
+    fun isValidUsername(raw: String): Boolean = USERNAME_RE.matches(normalize(raw))
+
+    /**
+     * Returns null on success or a human-readable error message.
+     * With [allowUnknown] the request is stored even if no account with that
+     * username exists yet: the person sees it the moment they sign up.
+     */
+    fun sendRequest(
+        ctx: Context,
+        from: String,
+        toRaw: String,
+        allowUnknown: Boolean = false
+    ): String? {
         val to = normalize(toRaw)
         if (to.isEmpty()) return "Enter a username"
         if (to == from) return "You can't add yourself"
-
-        // Look the account up before complaining about format, so the error is
-        // always the useful one (typing someone's display name also works).
-        val target = resolve(ctx, toRaw) ?: return if (USERNAME_RE.matches(to)) {
-            "No account called '@$to' — check the spelling"
-        } else {
-            "Usernames are 3-20 characters: a-z, 0-9, _"
+        if (!USERNAME_RE.matches(to)) {
+            return "Usernames are 3-20 characters: a-z, 0-9, _ — got '$to'"
         }
-        if (target.username == from) return "You can't add yourself"
-        if (areFriends(ctx, from, target.username)) {
-            return "You're already friends with ${target.displayName}"
+
+        val target = resolve(ctx, toRaw)
+        val targetUsername = target?.username ?: to
+        val targetName = target?.displayName ?: "@$to"
+
+        if (targetUsername == from) return "You can't add yourself"
+        if (target == null && !allowUnknown) {
+            val close = loadAccounts(ctx)
+                .minByOrNull { editDistance(it.username, to) }
+                ?.takeIf { it.username != to && editDistance(it.username, to) <= 2 }
+            return if (close != null) {
+                "No account called '@$to' — did you mean '@${close.username}'?"
+            } else {
+                "No account called '@$to' yet"
+            }
+        }
+        if (areFriends(ctx, from, targetUsername)) {
+            return "You're already friends with $targetName"
         }
 
         val social = loadSocial(ctx)
-        if (social.requests.any { it.from == from && it.to == target.username }) {
-            return "Request already sent — waiting for ${target.displayName}"
+        if (social.requests.any { it.from == from && it.to == targetUsername }) {
+            return "Request already sent — waiting for $targetName"
         }
-        if (social.requests.any { it.from == target.username && it.to == from }) {
-            return "${target.displayName} already sent you a request — accept it below"
+        if (social.requests.any { it.from == targetUsername && it.to == from }) {
+            return "$targetName already sent you a request — accept it below"
         }
-        social.requests.add(FriendRequest(from, target.username, System.currentTimeMillis()))
+        social.requests.add(FriendRequest(from, targetUsername, System.currentTimeMillis()))
         saveSocial(ctx, social)
+        // If the account already exists, accept it right away? No: the other
+        // person must agree, exactly like a real invite.
         return null
+    }
+
+    /** Accounts that would see a request from [me] right now. */
+    fun pendingSummary(ctx: Context, me: String): String {
+        val accounts = loadAccounts(ctx).filter { it.username != me }
+        val incoming = pendingFor(ctx, me).size
+        val outgoing = sentInvites(ctx, me).size
+        val friends = friendsOf(ctx, me).size
+        return buildString {
+            append("Signed in as @$me\n")
+            append("Accounts on this device: ")
+            append(if (accounts.isEmpty()) "none (only you)" else accounts.joinToString(", ") { "@${it.username}" })
+            append("\nFriends: $friends")
+            append("\nRequests waiting for you: $incoming")
+            append("\nRequests you sent: $outgoing")
+        }
     }
 
     fun acceptRequest(ctx: Context, from: String, to: String): String? {
